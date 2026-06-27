@@ -74,28 +74,77 @@ coverage html
 
 The HTML coverage report is generated at `htmlcov/index.html`.
 
-## Code Flow
+## Flow Diagram
 
 ```text
-process_file(type, content)
-    -> validate file type and content
-    -> ProcessorFactory.get_factory(type) returns the matching factory
-    -> factory creates the processor
-    -> processor counts records
-    -> return {"record_count": count}
+                 +-----------------------------+
+                 | process_file(type, content) |
+                 +--------------+--------------+
+                                |
+                                v
+                 +-----------------------------+
+                 | Validate file type/content  |
+                 +--------------+--------------+
+                                |
+                                v
+                 +-----------------------------+
+                 | ProcessorFactory.get_factory|
+                 | selects concrete factory    |
+                 +--------------+--------------+
+                                |
+                  +-------------+-------------+
+                  |             |             |
+                  v             v             v
+          +-------------+ +-------------+ +-------------+
+          | CSV Factory | | JSON Factory| | XML Factory |
+          +------+------+ +------+------+ +------+------+
+                 |               |               |
+                 v               v               v
+          +-------------+ +-------------+ +-------------+
+          | CSV         | | JSON        | | XML         |
+          | Processor   | | Processor   | | Processor   |
+          +------+------+ +------+------+ +------+------+
+                 |               |               |
+                 +---------------+---------------+
+                                 |
+                                 v
+                 +-----------------------------+
+                 | Validate and parse content  |
+                 +--------------+--------------+
+                                |
+                                v
+                 +-----------------------------+
+                 | Return {"record_count": n}  |
+                 +-----------------------------+
 ```
 
-## Design Patterns Used
+## Design Pattern Explanation
 
 ### Strategy Pattern
 
-Each file type has its own processor class with the same `count_records` method. The main function does not need to know the parsing details for CSV, JSON or XML.
+Each file type has its own processor class with the same `count_records` method:
+
+- `CsvProcessor`
+- `JsonProcessor`
+- `XmlProcessor`
+
+This keeps parsing logic separate for each format. `process_file` does not need to know how CSV, JSON or XML records are counted.
 
 ### Abstract Factory Pattern
 
-`ProcessorFactory` is responsible for choosing the correct concrete factory based on the file type. Each concrete factory knows how to create one processor type.
+`ProcessorFactory` chooses the correct concrete factory based on the requested file type. Each concrete factory knows how to create one processor type:
+
+- `CsvProcessorFactory`
+- `JsonProcessorFactory`
+- `XmlProcessorFactory`
 
 To add a new type like YAML, add a `YamlProcessor`, then add a matching `YamlProcessorFactory`:
+
+```python
+class YamlProcessorFactory(FileProcessorFactory):
+    def create_processor(self):
+        return YamlProcessor()
+```
 
 Then add one condition in `ProcessorFactory.get_factory`. No changes are needed in `process_file`.
 
